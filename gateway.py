@@ -161,6 +161,12 @@ class Upstream:
         if not isinstance(set_fields, dict):
             raise ConfigError(f"upstream {self.name}: request.set must be an object")
         self.set_fields = set_fields
+        ensure_reasoning = request.get("ensureReasoningContent", False)
+        if not isinstance(ensure_reasoning, bool):
+            raise ConfigError(
+                f"upstream {self.name}: request.ensureReasoningContent must be a boolean"
+            )
+        self.ensure_reasoning_content = ensure_reasoning
 
         self._lock = threading.Lock()
         self._health_probe_lock = threading.Lock()
@@ -462,9 +468,34 @@ class Gateway:
             body.pop(key, None)
         for key, value in upstream.set_fields.items():
             body[key] = copy.deepcopy(value)
+        if upstream.ensure_reasoning_content:
+            Gateway._ensure_reasoning_content(body)
         return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode(
             "utf-8"
         )
+
+    @staticmethod
+    def _ensure_reasoning_content(body: dict[str, Any]) -> None:
+        """Backfill reasoning_content on assistant messages for DeepSeek.
+
+        With `tools` present and thinking enabled, DeepSeek's API rejects a
+        request unless every assistant message carries `reasoning_content`.
+        Clients that were routed to a non-thinking local model have no
+        reasoning to send back; an empty string satisfies the check.
+        """
+        tools = body.get("tools")
+        if not isinstance(tools, list) or not tools:
+            return
+        messages = body.get("messages")
+        if not isinstance(messages, list):
+            return
+        for message in messages:
+            if (
+                isinstance(message, dict)
+                and message.get("role") == "assistant"
+                and message.get("reasoning_content") is None
+            ):
+                message["reasoning_content"] = ""
 
     @staticmethod
     def upstream_headers(

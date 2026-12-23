@@ -54,7 +54,8 @@
         ],
         "set": {
           "reasoning_effort": "low"
-        }
+        },
+        "ensureReasoningContent": true
       }
     }
   ]

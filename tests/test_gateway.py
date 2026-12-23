@@ -193,6 +193,7 @@ class GatewayTests(unittest.TestCase):
                     "request": {
                         "remove": ["chat_template_kwargs"],
                         "set": {"reasoning_effort": "low"},
+                        "ensureReasoningContent": True,
                     },
                 },
             ],
@@ -248,6 +249,77 @@ class GatewayTests(unittest.TestCase):
         status, _ = self.ask(port)
         self.assertEqual(status, 200)
         self.assertEqual(self.cloud.state["hits"], 1)
+
+    def test_cloud_backfills_missing_reasoning_content(self):
+        self.local.state["mode"] = "down"
+        port = self.make_gateway()
+        payload = {
+            "model": "unified-model",
+            "stream": False,
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "get_date",
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                }
+            ],
+            "messages": [
+                {"role": "user", "content": "date?"},
+                {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {"name": "get_date", "arguments": "{}"},
+                        }
+                    ],
+                },
+                {"role": "tool", "tool_call_id": "call_1", "content": "2026-12-23"},
+                {
+                    "role": "assistant",
+                    "content": "done",
+                    "reasoning_content": "kept",
+                },
+                {"role": "user", "content": "again"},
+            ],
+        }
+        status, _ = _http(port, "/v1/chat/completions", payload)
+        self.assertEqual(status, 200)
+        messages = self.cloud.state["last_body"]["messages"]
+        self.assertEqual(messages[1]["reasoning_content"], "")
+        self.assertEqual(messages[3]["reasoning_content"], "kept")
+
+    def test_cloud_without_tools_does_not_backfill_reasoning_content(self):
+        self.local.state["mode"] = "down"
+        port = self.make_gateway()
+        payload = {
+            "model": "unified-model",
+            "stream": False,
+            "messages": [
+                {"role": "user", "content": "hi"},
+                {"role": "assistant", "content": "hello"},
+                {"role": "user", "content": "again"},
+            ],
+        }
+        status, _ = _http(port, "/v1/chat/completions", payload)
+        self.assertEqual(status, 200)
+        messages = self.cloud.state["last_body"]["messages"]
+        self.assertNotIn("reasoning_content", messages[1])
+
+    def test_ensure_reasoning_content_must_be_boolean(self):
+        with self.assertRaises(gw.ConfigError):
+            gw.Upstream(
+                {
+                    "name": "cloud",
+                    "baseUrl": "http://example.test/v1",
+                    "model": "cloud-model",
+                    "request": {"ensureReasoningContent": "yes"},
+                }
+            )
 
     def test_local_503_falls_back_to_cloud(self):
         self.local.state["mode"] = "fail503"

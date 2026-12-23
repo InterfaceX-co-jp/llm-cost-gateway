@@ -94,6 +94,7 @@ Each upstream:
 | `health.maxInflight` | `null` | Optional extra capacity cap (the gateway also compares with `max_batch_size`). |
 | `request.remove` | `[]` | Top-level request fields removed before forwarding. |
 | `request.set` | `{}` | Top-level request fields set (replaced) before forwarding. |
+| `request.ensureReasoningContent` | `false` | For DeepSeek thinking mode: add `reasoning_content: ""` to assistant messages that lack it when the request has `tools`. |
 
 ### Health checks
 
