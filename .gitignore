@@ -1,0 +1,16 @@
+# Local configuration and secrets (never commit these)
+config.json
+gateway.env
+.env
+*.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs and editor/OS noise
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,61 @@
+{
+  "listen": {
+    "host": "127.0.0.1",
+    "port": 8899
+  },
+  "gatewayTokenEnv": "LLM_GATEWAY_TOKEN",
+  "models": [
+    "deepseek-flash"
+  ],
+  "maxBodyBytes": 67108864,
+  "logFile": "gateway.log",
+  "upstreams": [
+    {
+      "name": "dgx",
+      "baseUrl": "http://dgx-host:8888/v1",
+      "model": "DeepSeek-V4.1-Flash-1214",
+      "timeoutSeconds": 900,
+      "cooldownSeconds": 45,
+      "health": {
+        "type": "tensorfold",
+        "url": "http://dgx-host:8888/health",
+        "expectModel": "DeepSeek-V4.1-Flash-1214",
+        "maxWaiting": 0,
+        "ttlSeconds": 5,
+        "timeoutSeconds": 3
+      },
+      "request": {
+        "remove": [
+          "reasoning_effort"
+        ],
+        "set": {
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        }
+      }
+    },
+    {
+      "name": "deepseek",
+      "baseUrl": "https://api.deepseek.com",
+      "model": "deepseek-flash",
+      "timeoutSeconds": 300,
+      "cooldownSeconds": 30,
+      "auth": {
+        "type": "bearer",
+        "apiKeyEnv": "DEEPSEEK_API_KEY"
+      },
+      "health": {
+        "type": "none"
+      },
+      "request": {
+        "remove": [
+          "chat_template_kwargs"
+        ],
+        "set": {
+          "reasoning_effort": "low"
+        }
+      }
+    }
+  ]
+}
